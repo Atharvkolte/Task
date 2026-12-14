@@ -184,8 +184,22 @@ export default function TaskItem({ task }) {
               dueDate={task.dueDate || ""}
               reminder={task.reminder || ""}
               repeat={task.repeat || "none"}
-              onChangeDueDate={(val) => updateTask(task.id, { dueDate: val })}
-              onChangeReminder={(val) => updateTask(task.id, { reminder: val, reminded: false })}
+              onChangeDueDate={(val) => {
+                let nextReminder = task.reminder || "";
+                if (!val) {
+                  nextReminder = "";
+                } else if (nextReminder.includes("T")) {
+                  nextReminder = `${val}T${nextReminder.split("T")[1]}`;
+                }
+                updateTask(task.id, { dueDate: val, reminder: nextReminder, reminded: false });
+              }}
+              onChangeReminder={(val) =>
+                updateTask(task.id, {
+                  dueDate: task.dueDate || (val && val.includes("T") ? val.slice(0, 10) : ""),
+                  reminder: val,
+                  reminded: false,
+                })
+              }
               onChangeRepeat={(val) => updateTask(task.id, { repeat: val })}
               onClose={() => setCalendarOpen(false)}
             />

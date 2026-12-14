@@ -29,9 +29,12 @@
 }
 
 .tab {
+  display: inline-flex;
+  align-items: center;
   padding: 8px 14px;
   border-radius: 8px;
   color: var(--muted);
+  text-decoration: none;
   transition: background 0.15s ease, color 0.15s ease;
 }
 

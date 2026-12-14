@@ -87,8 +87,50 @@
 
 .quick-add-footer {
   display: flex;
-  justify-content: flex-end;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
   padding-top: 4px;
+}
+
+.quick-add-chips {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.qa-chip {
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted);
+  background: #2f2f2f;
+  border: 1px solid var(--line);
+  transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+
+.qa-chip:hover {
+  color: var(--text);
+  background: #383838;
+}
+
+.qa-chip.active {
+  color: var(--blue-text);
+  background: rgba(11, 79, 122, 0.42);
+  border-color: var(--blue-text);
+}
+
+.qa-chip.clear {
+  background: transparent;
+  border-color: transparent;
+}
+
+.qa-chip.clear:hover {
+  color: var(--accent);
+  background: var(--accent-soft);
 }
 
 .quick-add-submit {

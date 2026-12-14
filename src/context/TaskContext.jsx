@@ -17,7 +17,13 @@ export function TaskProvider({ children }) {
 
   const patch = (id, fn) => setTasks((all) => all.map((t) => (t.id === id ? fn(t) : t)));
 
-  const addTask = (data) =>
+  const addTask = (data = {}) => {
+    const fallbackListId = lists[0]?.id || "my-tasks";
+    const resolvedListId =
+      data.listId && lists.some((l) => l.id === data.listId)
+        ? data.listId
+        : fallbackListId;
+
     setTasks((all) => [
       ...all,
       {
@@ -26,16 +32,18 @@ export function TaskProvider({ children }) {
         description: "",
         completed: false,
         starred: false,
-        listId: "my-tasks",
         dueDate: "",
         reminder: "",
+        duration: 60,
         reminded: false,
         repeat: "none",
         subtasks: [],
         createdAt: Date.now(),
         ...data,
+        listId: resolvedListId,
       },
     ]);
+  };
 
   const updateTask = (id, changes) => patch(id, (t) => ({ ...t, ...changes }));
   const deleteTask = (id) => setTasks((all) => all.filter((t) => t.id !== id));

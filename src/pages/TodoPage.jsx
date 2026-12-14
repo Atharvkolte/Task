@@ -68,7 +68,7 @@ export default function TodoPage({ sidebarOpen }) {
 
   const activeLists = lists.filter((l) => selectedLists.includes(l.id));
   const isMultiList = view === "lists" && activeLists.length > 1;
-  const defaultListId = activeLists[0]?.id || "my-tasks";
+  const defaultListId = activeLists[0]?.id || lists[0]?.id || "my-tasks";
 
   const visible = tasks.filter((t) =>
     view === "all"

@@ -1,7 +1,8 @@
-// Todoist-style inline add: title + single Calendar icon opening the calendar popover.
+// Streamlined inline "Add task" bar with 1-click date chips and optional calendar popover.
 import { useState } from "react";
 import { useTasks } from "../../context/TaskContext.jsx";
 import { PlusCircleIcon, CalendarIcon } from "../common/Icons.jsx";
+import { addDays, formatDate, iso, parseReminderTime, todayISO } from "../../utils/date.js";
 import CalendarPopover from "./CalendarPopover.jsx";
 import "./QuickAddTask.css";
 
@@ -15,7 +16,11 @@ export default function QuickAddTask({ listId }) {
   const [focused, setFocused] = useState(false);
   const [justAdded, setJustAdded] = useState(false);
 
+  const todayStr = todayISO();
+  const tomorrowStr = iso(addDays(new Date(), 1));
   const hasSchedule = Boolean(dueDate || reminder || repeat !== "none");
+  const timeInfo = parseReminderTime(reminder);
+  const expanded = focused || calendarOpen || hasSchedule || Boolean(title.trim());
 
   const submit = (e) => {
     e.preventDefault();
@@ -26,6 +31,7 @@ export default function QuickAddTask({ listId }) {
       listId,
       dueDate,
       reminder,
+      duration: 60,
       reminded: false,
       repeat,
     });
@@ -41,8 +47,14 @@ export default function QuickAddTask({ listId }) {
 
   return (
     <form
-      className={`quick-add ${focused || calendarOpen || hasSchedule ? "focused" : ""} ${justAdded ? "added" : ""}`}
+      className={`quick-add ${expanded ? "focused" : ""} ${justAdded ? "added" : ""}`}
       onSubmit={submit}
+      onFocusCapture={() => setFocused(true)}
+      onBlurCapture={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget)) {
+          setFocused(false);
+        }
+      }}
     >
       <div className="quick-add-main">
         <span className="quick-add-icon" aria-hidden="true">
@@ -53,8 +65,6 @@ export default function QuickAddTask({ listId }) {
           type="text"
           value={title}
           onChange={(e) => setTitle(e.target.value)}
-          onFocus={() => setFocused(true)}
-          onBlur={() => setFocused(false)}
           placeholder="Add task"
           aria-label="Add task"
         />
@@ -79,15 +89,54 @@ export default function QuickAddTask({ listId }) {
             reminder={reminder}
             repeat={repeat}
             onChangeDueDate={setDueDate}
-            onChangeReminder={setReminder}
+            onChangeReminder={(val) => {
+              setReminder(val);
+              if (val && !dueDate) setDueDate(val.slice(0, 10));
+            }}
             onChangeRepeat={setRepeat}
             onClose={() => setCalendarOpen(false)}
           />
         </div>
       )}
 
-      {(title.trim() || calendarOpen || hasSchedule) && (
+      {expanded && (
         <div className="quick-add-footer">
+          <div className="quick-add-chips">
+            <button
+              type="button"
+              className={`qa-chip ${dueDate === todayStr ? "active" : ""}`}
+              onClick={() => setDueDate(dueDate === todayStr ? "" : todayStr)}
+            >
+              Today
+            </button>
+            <button
+              type="button"
+              className={`qa-chip ${dueDate === tomorrowStr ? "active" : ""}`}
+              onClick={() => setDueDate(dueDate === tomorrowStr ? "" : tomorrowStr)}
+            >
+              Tomorrow
+            </button>
+            {dueDate && dueDate !== todayStr && dueDate !== tomorrowStr && (
+              <span className="qa-chip active">
+                {formatDate(dueDate)}
+                {timeInfo ? ` · ${timeInfo.label}` : ""}
+              </span>
+            )}
+            {dueDate && (
+              <button
+                type="button"
+                className="qa-chip clear"
+                onClick={() => {
+                  setDueDate("");
+                  setReminder("");
+                  setRepeat("none");
+                }}
+              >
+                Clear
+              </button>
+            )}
+          </div>
+
           <button
             type="submit"
             className="primary-btn quick-add-submit"

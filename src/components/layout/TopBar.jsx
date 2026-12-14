@@ -1,12 +1,7 @@
 import { useEffect, useState } from "react";
 import { UserIcon, MenuIcon } from "../common/Icons.jsx";
+import { ROUTES, RouteLink } from "../../router/Router.jsx";
 import "./TopBar.css";
-
-const TABS = [
-  { id: "todo", label: "Todo" },
-  { id: "calendar", label: "Calendar" },
-  { id: "streak", label: "Streak" },
-];
 
 function getISTParts() {
   const now = new Date();
@@ -36,8 +31,9 @@ function getISTParts() {
   };
 }
 
-export default function TopBar({ tab, onTabChange, onToggleSidebar }) {
-  const currentLabel = TABS.find((t) => t.id === tab)?.label || "";
+export default function TopBar({ tab, onToggleSidebar }) {
+  const currentLabel = ROUTES.find((t) => t.id === tab)?.label || "";
+  const hasSidebar = tab === "todo" || tab === "calendar";
   const [ist, setIst] = useState(getISTParts);
 
   useEffect(() => {
@@ -50,7 +46,7 @@ export default function TopBar({ tab, onTabChange, onToggleSidebar }) {
   return (
     <header className="topbar">
       <div className="topbar-left">
-        {tab === "todo" && (
+        {hasSidebar && (
           <button className="icon-btn" onClick={onToggleSidebar} aria-label="Toggle sidebar">
             <MenuIcon />
           </button>
@@ -58,15 +54,16 @@ export default function TopBar({ tab, onTabChange, onToggleSidebar }) {
         <span className="section-title">{currentLabel}</span>
       </div>
 
-      <nav className="tabs">
-        {TABS.map((t) => (
-          <button
+      <nav className="tabs" aria-label="Main navigation">
+        {ROUTES.map((t) => (
+          <RouteLink
             key={t.id}
+            to={t.path}
             className={`tab ${tab === t.id ? "active" : ""}`}
-            onClick={() => onTabChange(t.id)}
+            aria-current={tab === t.id ? "page" : undefined}
           >
             {t.label}
-          </button>
+          </RouteLink>
         ))}
       </nav>
 
