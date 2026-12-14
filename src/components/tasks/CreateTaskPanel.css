@@ -1,0 +1,8 @@
+/* Full "Create task" dialog. */
+.overlay { position: fixed; inset: 0; background: #000a; display: grid; place-items: center; z-index: 10; }
+.panel { width: min(540px, 94vw); background: #232323; border-radius: 16px; padding: 28px; position: relative; display: flex; flex-direction: column; gap: 16px; }
+.close { position: absolute; top: 14px; right: 14px; color: var(--muted); }
+.panel-title { font-size: 22px; padding: 6px 0; border-bottom: 1px solid var(--line); margin-right: 30px; }
+.field { display: flex; align-items: center; gap: 12px; }
+.panel textarea { background: #353535; border-radius: 8px; padding: 10px 12px; resize: vertical; }
+.panel-actions { display: flex; justify-content: flex-end; }
