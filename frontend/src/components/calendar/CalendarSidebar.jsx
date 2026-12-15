@@ -277,9 +277,11 @@ export default function CalendarSidebar({
       {creatingList && (
         <CreateListModal
           onClose={() => setCreatingList(false)}
-          onCreate={(name) => {
-            const newId = addList(name);
+          onCreate={async (name) => {
+            const newId = await addList(name);
+            if (!newId) return false;
             onToggleList(newId, true);
+            return true;
           }}
         />
       )}

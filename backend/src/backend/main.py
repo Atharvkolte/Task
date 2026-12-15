@@ -6,6 +6,9 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from backend.core.config import settings
 from backend.routers.auth import router as auth_router
+from backend.routers.calendar import router as calendar_router
+from backend.routers.habits import router as habits_router
+from backend.routers.todo import router as todo_router
 
 
 def create_app() -> FastAPI:
@@ -27,6 +30,9 @@ def create_app() -> FastAPI:
         return {"status": "ok"}
 
     app.include_router(auth_router, prefix=settings.api_prefix)
+    app.include_router(todo_router, prefix=settings.api_prefix)
+    app.include_router(habits_router, prefix=settings.api_prefix)
+    app.include_router(calendar_router, prefix=settings.api_prefix)
     return app
 
 

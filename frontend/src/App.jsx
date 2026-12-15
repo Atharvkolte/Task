@@ -8,10 +8,14 @@ import LoginPage from "./pages/LoginPage.jsx";
 import useReminders from "./hooks/useReminders.js";
 import { useRouter } from "./router/Router.jsx";
 import { useAuth } from "./context/AuthContext.jsx";
+import { useTasks } from "./context/TaskContext.jsx";
+import { useHabits } from "./context/HabitContext.jsx";
 
 export default function App() {
   const { tab, isProtected, navigate } = useRouter();
   const { isAuthenticated, loading } = useAuth();
+  const { loading: tasksLoading, error: tasksError } = useTasks();
+  const { loading: habitsLoading, error: habitsError } = useHabits();
   const [sidebarOpen, setSidebarOpen] = useState(true);
   useReminders();
 
@@ -29,6 +33,10 @@ export default function App() {
     return <div>Checking authentication...</div>;
   }
 
+  if (isProtected && isAuthenticated && (tasksLoading || habitsLoading)) {
+    return <div>Loading your workspace...</div>;
+  }
+
   if (tab === "home") {
     return <HomePage />;
   }
@@ -44,6 +52,11 @@ export default function App() {
 
   return (
     <div className="app">
+      {(tasksError || habitsError) && (
+        <div role="alert" className="data-error-banner">
+          {tasksError || habitsError}
+        </div>
+      )}
       <TopBar
         tab={tab}
         onToggleSidebar={() => setSidebarOpen((prev) => !prev)}

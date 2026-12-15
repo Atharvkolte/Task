@@ -15,12 +15,12 @@ export default function CreateListModal({ onClose, onCreate }) {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [onClose]);
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     const trimmed = name.trim();
     if (!trimmed) return;
-    onCreate(trimmed);
-    onClose();
+    const created = await onCreate(trimmed);
+    if (created !== false) onClose();
   };
 
   return (

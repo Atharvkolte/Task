@@ -47,7 +47,7 @@ export default function TaskList({ tasks, listId = "my-tasks" }) {
               type="button"
               className="delete-completed-btn"
               onClick={handleDeleteCompleted}
-              title="Delete all completed tasks in this view"
+              title="Delete all completed tasks"
             >
               Delete completed
             </button>

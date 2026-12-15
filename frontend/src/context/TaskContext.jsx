@@ -1,113 +1,176 @@
-// All task + list state lives here. Components only call these functions.
-import { createContext, useContext } from "react";
-import useLocalStorage from "../hooks/useLocalStorage.js";
-import { nextDueDate } from "../utils/date.js";
+import { createContext, useCallback, useContext, useEffect, useState } from "react";
+import { todoAPI } from "../api/api.js";
+import { ensureLegacyDataImported } from "../api/importLegacyData.js";
+import { taskFromApi, taskToApi } from "../api/normalize.js";
+import { useAuth } from "./AuthContext.jsx";
 
 const TaskContext = createContext(null);
 export const useTasks = () => useContext(TaskContext);
 
-const uid = () => Math.random().toString(36).slice(2, 10);
+const listFromApi = (list) => ({ id: list.id, name: list.name, position: list.position });
 
 export function TaskProvider({ children }) {
-  const [tasks, setTasks] = useLocalStorage("todo.tasks", []);
-  const [lists, setLists] = useLocalStorage("todo.lists", [
-    { id: "my-tasks", name: "My Tasks" },
-    { id: "computer", name: "computer" },
-  ]);
+  const { user, loading: authLoading } = useAuth();
+  const [tasks, setTasks] = useState([]);
+  const [lists, setLists] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
-  const patch = (id, fn) => setTasks((all) => all.map((t) => (t.id === id ? fn(t) : t)));
+  const refresh = useCallback(async () => {
+    if (!user) return;
+    const [serverLists, serverTasks] = await Promise.all([todoAPI.getLists(), todoAPI.getTasks()]);
+    setLists(serverLists.map(listFromApi));
+    setTasks(serverTasks.map(taskFromApi));
+  }, [user?.id]);
+
+  useEffect(() => {
+    let active = true;
+    if (authLoading) return () => { active = false; };
+    if (!user) {
+      setTasks([]);
+      setLists([]);
+      setError("");
+      setLoading(false);
+      return () => { active = false; };
+    }
+
+    setTasks([]);
+    setLists([]);
+    setLoading(true);
+    setError("");
+    (async () => {
+      try {
+        await ensureLegacyDataImported(user.id);
+      } catch (importError) {
+        console.error("Could not import saved browser data", importError);
+        if (active) setError(`Saved browser data could not be imported: ${importError.message}`);
+      }
+      try {
+        const [serverLists, serverTasks] = await Promise.all([todoAPI.getLists(), todoAPI.getTasks()]);
+        if (active) {
+          setLists(serverLists.map(listFromApi));
+          setTasks(serverTasks.map(taskFromApi));
+        }
+      } catch (loadError) {
+        if (active) setError(loadError.message || "Could not load your tasks");
+      } finally {
+        if (active) setLoading(false);
+      }
+    })();
+    return () => { active = false; };
+  }, [authLoading, user?.id]);
+
+  const report = async (operation, onSuccess) => {
+    try {
+      setError("");
+      const result = await operation();
+      onSuccess?.(result);
+      return result;
+    } catch (operationError) {
+      setError(operationError.message || "The change could not be saved");
+      console.error("Task API request failed", operationError);
+      return null;
+    }
+  };
 
   const addTask = (data = {}) => {
-    const fallbackListId = lists[0]?.id || "my-tasks";
-    const resolvedListId =
-      data.listId && lists.some((l) => l.id === data.listId)
-        ? data.listId
-        : fallbackListId;
-
-    setTasks((all) => [
-      ...all,
-      {
-        id: uid(),
-        title: "",
-        description: "",
-        completed: false,
-        starred: false,
-        dueDate: "",
-        reminder: "",
-        duration: 60,
-        reminded: false,
-        repeat: "none",
-        subtasks: [],
-        createdAt: Date.now(),
-        ...data,
-        listId: resolvedListId,
-      },
-    ]);
+    const listId = data.listId || lists[0]?.id;
+    if (!listId) {
+      setError("Your task lists are still loading");
+      return;
+    }
+    const payload = taskToApi({
+      title: data.title || "",
+      description: data.description || "",
+      listId,
+      completed: Boolean(data.completed),
+      starred: Boolean(data.starred),
+      dueDate: data.dueDate || null,
+      reminder: data.reminder || null,
+      duration: Number(data.duration) || 60,
+      reminded: Boolean(data.reminded),
+      repeat: data.repeat && data.repeat !== "none" ? data.repeat : null,
+    });
+    return report(() => todoAPI.createTask(payload), (row) => setTasks((all) => [...all, taskFromApi(row)]));
   };
 
-  const updateTask = (id, changes) => patch(id, (t) => ({ ...t, ...changes }));
-  const deleteTask = (id) => setTasks((all) => all.filter((t) => t.id !== id));
+  const updateTask = (id, changes) =>
+    report(() => todoAPI.updateTask(id, taskToApi(changes)), (row) => {
+      const updated = taskFromApi(row);
+      setTasks((all) => all.map((task) => (task.id === id ? updated : task)));
+    });
 
-  const deleteCompletedTasks = (taskIds) => {
-    const idSet = new Set(taskIds);
-    setTasks((all) => all.filter((t) => !(t.completed && idSet.has(t.id))));
-  };
+  const deleteTask = (id) =>
+    report(() => todoAPI.deleteTask(id), () => setTasks((all) => all.filter((task) => task.id !== id)));
 
-  // Repeating tasks move to their next date instead of being completed.
-  const toggleTask = (id) =>
-    patch(id, (t) => {
-      if (!t.completed && t.repeat && t.repeat !== "none") {
-        return { ...t, dueDate: nextDueDate(t.dueDate, t.repeat), reminder: "", reminded: false };
+  const deleteCompletedTasks = (taskIds = []) =>
+    report(
+      () => Promise.all(taskIds.map((id) => todoAPI.deleteTask(id))),
+      () => {
+        const ids = new Set(taskIds);
+        setTasks((all) => all.filter((task) => !ids.has(task.id)));
       }
-      return { ...t, completed: !t.completed };
+    );
+
+  const toggleTask = (id) =>
+    report(() => todoAPI.toggleTask(id), (row) => {
+      const updated = taskFromApi(row);
+      setTasks((all) => all.map((task) => (task.id === id ? updated : task)));
     });
 
   const addSubtask = (id, title) =>
-    patch(id, (t) => ({ ...t, subtasks: [...t.subtasks, { id: uid(), title, done: false }] }));
+    report(() => todoAPI.addSubtask(id, { title }), (subtask) => {
+      setTasks((all) => all.map((task) => task.id === id
+        ? { ...task, subtasks: [...task.subtasks, { id: subtask.id, title: subtask.title, done: subtask.done, position: subtask.position }] }
+        : task));
+    });
 
-  const toggleSubtask = (id, subId) =>
-    patch(id, (t) => ({
-      ...t,
-      subtasks: t.subtasks.map((s) => (s.id === subId ? { ...s, done: !s.done } : s)),
-    }));
-
-  const addList = (name) => {
-    const id = uid();
-    setLists((l) => [...l, { id, name }]);
-    return id;
+  const toggleSubtask = (id, subId) => {
+    const task = tasks.find((item) => item.id === id);
+    const subtask = task?.subtasks.find((item) => item.id === subId);
+    if (!subtask) return;
+    report(() => todoAPI.updateSubtask(id, subId, { done: !subtask.done }), (updated) => {
+      setTasks((all) => all.map((item) => item.id === id
+        ? { ...item, subtasks: item.subtasks.map((child) => child.id === subId ? { ...child, done: updated.done } : child) }
+        : item));
+    });
   };
 
-  const deleteList = (id) => {
-    setLists((all) => all.filter((l) => l.id !== id));
-    setTasks((all) => all.filter((t) => t.listId !== id));
-  };
-
-  // Toggle all tasks in a list
-  const toggleListCompletion = (listId) => {
-    const listTasks = tasks.filter((t) => t.listId === listId);
-    const allCompleted = listTasks.every((t) => t.completed);
-
-    setTasks((all) =>
-      all.map((t) =>
-        t.listId === listId ? { ...t, completed: !allCompleted } : t
-      )
+  const addList = async (name) => {
+    const row = await report(() => todoAPI.createList({ name }), (created) =>
+      setLists((all) => [...all, listFromApi(created)])
     );
+    return row?.id;
   };
 
-  const value = {
-    tasks,
-    lists,
-    addTask,
-    updateTask,
-    deleteTask,
-    deleteCompletedTasks,
-    toggleTask,
-    addSubtask,
-    toggleSubtask,
-    addList,
-    deleteList,
-    toggleListCompletion,
-  };
+  const updateList = (id, changes) =>
+    report(() => todoAPI.updateList(id, changes), (row) => {
+      const updated = listFromApi(row);
+      setLists((all) => all.map((list) => list.id === id ? updated : list));
+    });
 
-  return <TaskContext.Provider value={value}>{children}</TaskContext.Provider>;
+  const deleteList = (id) =>
+    report(() => todoAPI.deleteList(id), () => {
+      setLists((all) => all.filter((list) => list.id !== id));
+      setTasks((all) => all.filter((task) => task.listId !== id));
+    });
+
+  const toggleListCompletion = (listId) =>
+    report(() => todoAPI.toggleAll(listId), (rows) => {
+      const replacements = new Map(rows.map((row) => [row.id, taskFromApi(row)]));
+      setTasks((all) => [
+        ...all.filter((task) => task.listId !== listId),
+        ...[...replacements.values()],
+      ]);
+    });
+
+  return (
+    <TaskContext.Provider value={{
+      tasks, lists, loading, error, refresh,
+      addTask, updateTask, deleteTask, deleteCompletedTasks, toggleTask,
+      addSubtask, toggleSubtask, addList, updateList, deleteList, toggleListCompletion,
+    }}>
+      {children}
+    </TaskContext.Provider>
+  );
 }

@@ -12,9 +12,11 @@ export default function Sidebar({ isOpen, view, selectedLists, onSelectView, onT
   const [listToDelete, setListToDelete] = useState(null);
   const count = (id) => tasks.filter((t) => t.listId === id && !t.completed).length;
 
-  const handleCreateList = (name) => {
-    const id = addList(name);
+  const handleCreateList = async (name) => {
+    const id = await addList(name);
+    if (!id) return false;
     onToggleList(id, true);
+    return true;
   };
 
   const handleConfirmDelete = () => {

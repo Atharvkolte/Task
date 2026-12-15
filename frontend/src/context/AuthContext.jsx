@@ -22,13 +22,7 @@ export function AuthProvider({ children }) {
         const currentUser = await authAPI.getMe();
         if (active) setUser(currentUser);
       } catch {
-        try {
-          await authAPI.refresh();
-          const currentUser = await authAPI.getMe();
-          if (active) setUser(currentUser);
-        } catch {
-          if (active) setUser(null);
-        }
+        if (active) setUser(null);
       } finally {
         if (active) setLoading(false);
       }
@@ -72,6 +66,7 @@ export function AuthProvider({ children }) {
     try {
       await authAPI.logout();
       setUser(null);
+      setLoading(false);
 
       return { ok: true };
     } catch (error) {

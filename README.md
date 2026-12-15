@@ -1,6 +1,6 @@
 # ✅ Todo App
 
-A clean, responsive task management app built with React and Vite. Create tasks, organize them into lists, set due dates and repeats, and get reminders. Your data is saved in the browser, so no account or backend is needed.
+A clean, responsive task management app built with React and Vite. Create tasks, organize them into lists, set due dates and repeats, and get reminders. The frontend currently stores app state in the browser; the backend now includes the per-user todo and habit data foundation for a later API integration.
 
 > Calendar and Streak screens are planned next.
 
@@ -24,6 +24,18 @@ A clean, responsive task management app built with React and Vite. Create tasks,
 
 ## 🚀 Getting Started
 
+### Backend database setup
+
+The backend uses PostgreSQL and Alembic. From `backend/`, configure `DATABASE_URL` in `.env` using the format shown in `.env.example`, then apply migrations:
+
+```bash
+alembic upgrade head
+```
+
+The migration creates UUID-backed task lists, tasks, subtasks, habits, and dated habit entries. The backend currently exposes per-user todo, habit, and calendar endpoints; deleting a user cascades through that user's data. Registration seeds the default **My Tasks** and **computer** lists. The frontend is not yet connected to these endpoints; it continues to use browser storage until the later integration and testing phase.
+
+Install backend dependencies with `uv sync` (or `pip install -r requirements.txt`) before running Alembic.
+
 ### Prerequisites
 
 - [Node.js](https://nodejs.org/) v18 or later
@@ -46,6 +58,10 @@ npm run dev
 ```
 
 The app will be available at `http://localhost:5173` (Vite's default port).
+
+The Vite development server proxies `/api` requests to `http://127.0.0.1:8000`. Start the backend before signing in. Set `VITE_API_BASE_URL` when the frontend needs to call a separately hosted API.
+
+On the first successful sign-in in a browser with legacy localStorage data, Taskly imports the saved lists, tasks, subtasks, habits, logs, and notes into that account, then clears the legacy data keys. This is a one-time browser migration; the old data has no user ownership, so it is assigned to the first account that completes the import.
 
 ### Production Build
 

@@ -1,127 +1,144 @@
-import { createContext, useContext } from "react";
-import useLocalStorage from "../hooks/useLocalStorage.js";
-import { createStarterHabits } from "../utils/habits.js";
+import { createContext, useCallback, useContext, useEffect, useState } from "react";
+import { habitAPI } from "../api/api.js";
+import { ensureLegacyDataImported } from "../api/importLegacyData.js";
+import { habitFromApi, habitToApi } from "../api/normalize.js";
 import { todayISO } from "../utils/date.js";
+import { useAuth } from "./AuthContext.jsx";
 
 const HabitContext = createContext(null);
 export const useHabits = () => useContext(HabitContext);
 
-const uid = () => `hab-${Math.random().toString(36).slice(2, 10)}`;
-
 export function HabitProvider({ children }) {
-  const [habits, setHabits] = useLocalStorage("streak.habits", createStarterHabits);
+  const { user, loading: authLoading } = useAuth();
+  const [habits, setHabits] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  const refresh = useCallback(async () => {
+    if (!user) return;
+    const rows = await habitAPI.getHabits();
+    setHabits(rows.map(habitFromApi));
+  }, [user?.id]);
+
+  useEffect(() => {
+    let active = true;
+    if (authLoading) return () => { active = false; };
+    if (!user) {
+      setHabits([]);
+      setError("");
+      setLoading(false);
+      return () => { active = false; };
+    }
+
+    setHabits([]);
+    setLoading(true);
+    setError("");
+    (async () => {
+      try {
+        await ensureLegacyDataImported(user.id);
+      } catch (importError) {
+        console.error("Could not import saved browser data", importError);
+        if (active) setError(`Saved browser data could not be imported: ${importError.message}`);
+      }
+      try {
+        const rows = await habitAPI.getHabits();
+        if (active) setHabits(rows.map(habitFromApi));
+      } catch (loadError) {
+        if (active) setError(loadError.message || "Could not load your habits");
+      } finally {
+        if (active) setLoading(false);
+      }
+    })();
+    return () => { active = false; };
+  }, [authLoading, user?.id]);
+
+  const report = async (operation, onSuccess) => {
+    try {
+      setError("");
+      const result = await operation();
+      onSuccess?.(result);
+      return result;
+    } catch (operationError) {
+      setError(operationError.message || "The change could not be saved");
+      console.error("Habit API request failed", operationError);
+      return null;
+    }
+  };
 
   const addHabit = (data) => {
-    setHabits((prev) => [
-      ...prev,
-      {
-        id: uid(),
-        name: data.name.trim(),
-        emoji: data.emoji || "🔥",
-        color: data.color || "blue",
-        type: data.type || "check",
-        target: data.type === "check" ? 1 : Math.max(1, Number(data.target) || 1),
-        unit: data.unit || (data.type === "timer" ? "min" : ""),
-        schedule: data.schedule || "daily",
-        logs: {},
-        notes: {},
-        createdAt: Date.now(),
-      },
-    ]);
-  };
-
-  const updateHabit = (id, changes) => {
-    setHabits((prev) => prev.map((h) => (h.id === id ? { ...h, ...changes } : h)));
-  };
-
-  const deleteHabit = (id) => {
-    setHabits((prev) => prev.filter((h) => h.id !== id));
-  };
-
-  const setHabitLog = (id, dateISO = todayISO(), value = 0) => {
-    setHabits((prev) =>
-      prev.map((h) => {
-        if (h.id !== id) return h;
-        const nextLogs = { ...(h.logs || {}) };
-        if (value <= 0) {
-          delete nextLogs[dateISO];
-        } else {
-          nextLogs[dateISO] = value;
-        }
-        return { ...h, logs: nextLogs };
-      })
+    const payload = habitToApi({
+      name: data.name.trim(),
+      emoji: data.emoji || "🔥",
+      color: data.color || "blue",
+      type: data.type || "check",
+      target: data.type === "check" ? 1 : Math.max(1, Number(data.target) || 1),
+      unit: data.unit || (data.type === "timer" ? "min" : "") || null,
+      schedule: data.schedule || "daily",
+    });
+    return report(() => habitAPI.createHabit(payload), (row) =>
+      setHabits((all) => [...all, habitFromApi(row)])
     );
   };
+
+  const updateHabit = (id, changes) =>
+    report(() => habitAPI.updateHabit(id, habitToApi(changes)), (row) => {
+      const updated = habitFromApi(row);
+      setHabits((all) => all.map((habit) => habit.id === id ? updated : habit));
+    });
+
+  const deleteHabit = (id) =>
+    report(() => habitAPI.deleteHabit(id), () => setHabits((all) => all.filter((habit) => habit.id !== id)));
+
+  const setHabitLog = (id, dateISO = todayISO(), value = 0) =>
+    report(() => habitAPI.setEntry(id, dateISO, Math.max(0, Number(value) || 0)), (entry) => {
+      setHabits((all) => all.map((habit) => habit.id === id
+        ? { ...habit, logs: { ...habit.logs, [dateISO]: Number(entry.value) || 0 } }
+        : habit));
+    });
 
   const toggleHabitDay = (id, dateISO = todayISO()) => {
-    setHabits((prev) =>
-      prev.map((h) => {
-        if (h.id !== id) return h;
-        const nextLogs = { ...(h.logs || {}) };
-        const target = h.type === "check" ? 1 : Math.max(1, Number(h.target) || 1);
-        const cur = nextLogs[dateISO] || 0;
-
-        if (h.type === "check") {
-          if (cur >= 1) delete nextLogs[dateISO];
-          else nextLogs[dateISO] = 1;
-        } else {
-          // Clicking a grid cell cycles: empty -> partial -> complete -> empty
-          if (cur === 0) nextLogs[dateISO] = target;
-          else if (cur < target) nextLogs[dateISO] = target;
-          else delete nextLogs[dateISO];
-        }
-
-        return { ...h, logs: nextLogs };
-      })
-    );
+    const habit = habits.find((item) => item.id === id);
+    if (!habit) return;
+    const target = habit.type === "check" ? 1 : Math.max(1, Number(habit.target) || 1);
+    const current = Number(habit.logs?.[dateISO]) || 0;
+    const value = habit.type === "check"
+      ? (current >= 1 ? 0 : 1)
+      : (current > 0 ? 0 : target);
+    return setHabitLog(id, dateISO, value);
   };
 
   const stepHabitCount = (id, delta, dateISO = todayISO()) => {
-    setHabits((prev) =>
-      prev.map((h) => {
-        if (h.id !== id) return h;
-        const nextLogs = { ...(h.logs || {}) };
-        const nextVal = Math.max(0, Number(((nextLogs[dateISO] || 0) + delta).toFixed(2)));
-        if (nextVal <= 0) delete nextLogs[dateISO];
-        else nextLogs[dateISO] = nextVal;
-        return { ...h, logs: nextLogs };
-      })
-    );
+    const habit = habits.find((item) => item.id === id);
+    if (!habit) return;
+    const current = Number(habit.logs?.[dateISO]) || 0;
+    const next = Math.max(0, Number((current + delta).toFixed(2)));
+    return setHabitLog(id, dateISO, next);
   };
 
   const addTimerSeconds = (id, seconds, dateISO = todayISO()) => {
-    const mins = Number((Math.max(0, seconds) / 60).toFixed(2));
-    if (mins <= 0) return 0;
-    stepHabitCount(id, mins, dateISO);
-    return mins;
+    const minutes = Number((Math.max(0, seconds) / 60).toFixed(2));
+    if (minutes <= 0) return 0;
+    stepHabitCount(id, minutes, dateISO);
+    return minutes;
   };
 
-  const setHabitNote = (id, dateISO, text) => {
-    setHabits((prev) =>
-      prev.map((h) => {
-        if (h.id !== id) return h;
-        const nextNotes = { ...(h.notes || {}) };
-        if (!text.trim()) delete nextNotes[dateISO];
-        else nextNotes[dateISO] = text;
-        return { ...h, notes: nextNotes };
-      })
-    );
-  };
+  const setHabitNote = (id, dateISO, text) =>
+    report(() => habitAPI.setNote(id, dateISO, text.trim() ? text : null), (entry) => {
+      setHabits((all) => all.map((habit) => {
+        if (habit.id !== id) return habit;
+        const notes = { ...habit.notes };
+        if (entry.note) notes[dateISO] = entry.note;
+        else delete notes[dateISO];
+        return { ...habit, notes };
+      }));
+    });
 
   return (
-    <HabitContext.Provider
-      value={{
-        habits,
-        addHabit,
-        updateHabit,
-        deleteHabit,
-        setHabitLog,
-        toggleHabitDay,
-        stepHabitCount,
-        addTimerSeconds,
-        setHabitNote,
-      }}
-    >
+    <HabitContext.Provider value={{
+      habits, loading, error, refresh,
+      addHabit, updateHabit, deleteHabit, setHabitLog,
+      toggleHabitDay, stepHabitCount, addTimerSeconds, setHabitNote,
+    }}>
       {children}
     </HabitContext.Provider>
   );

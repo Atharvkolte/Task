@@ -70,7 +70,7 @@ async def register(
     response: Response,
     db: DbSession,
 ) -> AuthResponse:
-    user = await create_user(db, email=payload.email, password=payload.password)
+    user = await create_user(db, email=payload.email, password=payload.password, name=payload.name)
     access_token = create_access_token_for_user(user)
     refresh_token = await issue_refresh_token(db, user=user, request=request)
     csrf_token = new_csrf_token()

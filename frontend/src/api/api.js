@@ -1,81 +1,50 @@
-const BASE_URL = "http://localhost:8000/api";
+import { apiRequest } from "./client.js";
 
-// Always fetch a fresh CSRF token — never cache in memory
-async function getCsrfToken() {
-  const response = await fetch(`${BASE_URL}/auth/csrf`, {
-    method: "GET",
-    credentials: "include",
-  });
+const dateRange = (from, to) => {
+  const params = new URLSearchParams();
+  if (from) params.set("from", from);
+  if (to) params.set("to", to);
+  const query = params.toString();
+  return query ? `?${query}` : "";
+};
 
-  if (!response.ok) {
-    throw new Error("Unable to obtain CSRF token");
-  }
-
-  const data = await response.json();
-
-  if (!data.csrf_token) {
-    throw new Error("CSRF token missing from server response");
-  }
-
-  return data.csrf_token;
-}
-
-// Common API request function
-async function apiRequest(endpoint, options = {}) {
-  const method = (options.method || "GET").toUpperCase();
-
-  const headers = {
-    ...options.headers,
-  };
-
-  if (options.body && !headers["Content-Type"]) {
-    headers["Content-Type"] = "application/json";
-  }
-
-  if (["POST", "PUT", "PATCH", "DELETE"].includes(method)) {
-    const csrfToken = await getCsrfToken();
-    headers["X-CSRF-Token"] = csrfToken;
-  }
-
-  const response = await fetch(`${BASE_URL}${endpoint}`, {
-    ...options,
-    method,
-    headers,
-    credentials: "include",
-  });
-
-  const data = await response.json().catch(() => ({}));
-
-  if (!response.ok) {
-    throw new Error(data.detail || "Something went wrong");
-  }
-
-  return data;
-}
-
-// Authentication APIs
 export const authAPI = {
-  register: (userData) =>
-    apiRequest("/auth/register", {
-      method: "POST",
-      body: JSON.stringify(userData),
-    }),
-
-  login: (userData) =>
-    apiRequest("/auth/login", {
-      method: "POST",
-      body: JSON.stringify(userData),
-    }),
-
+  getCsrf: () => apiRequest("/auth/csrf", { skipAuthRefresh: true }),
   getMe: () => apiRequest("/auth/me"),
+  login: (body) => apiRequest("/auth/login", { method: "POST", body, skipAuthRefresh: true }),
+  register: (body) => apiRequest("/auth/register", { method: "POST", body, skipAuthRefresh: true }),
+  logout: () => apiRequest("/auth/logout", { method: "POST", skipAuthRefresh: true }),
+  refresh: () => apiRequest("/auth/refresh", { method: "POST", skipAuthRefresh: true }),
+};
 
-  logout: () =>
-    apiRequest("/auth/logout", {
-      method: "POST",
-    }),
+export const todoAPI = {
+  getLists: () => apiRequest("/lists"),
+  createList: (body) => apiRequest("/lists", { method: "POST", body }),
+  updateList: (id, body) => apiRequest(`/lists/${id}`, { method: "PATCH", body }),
+  deleteList: (id) => apiRequest(`/lists/${id}`, { method: "DELETE" }),
+  toggleAll: (id) => apiRequest(`/lists/${id}/toggle-all`, { method: "POST" }),
+  getTasks: () => apiRequest("/tasks"),
+  createTask: (body) => apiRequest("/tasks", { method: "POST", body }),
+  updateTask: (id, body) => apiRequest(`/tasks/${id}`, { method: "PATCH", body }),
+  deleteTask: (id) => apiRequest(`/tasks/${id}`, { method: "DELETE" }),
+  toggleTask: (id) => apiRequest(`/tasks/${id}/toggle`, { method: "POST" }),
+  deleteCompleted: () => apiRequest("/tasks/completed", { method: "DELETE" }),
+  addSubtask: (id, body) => apiRequest(`/tasks/${id}/subtasks`, { method: "POST", body }),
+  updateSubtask: (taskId, subtaskId, body) =>
+    apiRequest(`/tasks/${taskId}/subtasks/${subtaskId}`, { method: "PATCH", body }),
+};
 
-  refresh: () =>
-    apiRequest("/auth/refresh", {
-      method: "POST",
-    }),
+export const habitAPI = {
+  getHabits: (from, to) => apiRequest(`/habits${dateRange(from, to)}`),
+  createHabit: (body) => apiRequest("/habits", { method: "POST", body }),
+  updateHabit: (id, body) => apiRequest(`/habits/${id}`, { method: "PATCH", body }),
+  deleteHabit: (id) => apiRequest(`/habits/${id}`, { method: "DELETE" }),
+  setEntry: (id, date, value) =>
+    apiRequest(`/habits/${id}/entries/${date}`, { method: "PUT", body: { value } }),
+  setNote: (id, date, note) =>
+    apiRequest(`/habits/${id}/entries/${date}/note`, { method: "PUT", body: { note } }),
+};
+
+export const calendarAPI = {
+  getTasks: (from, to) => apiRequest(`/calendar${dateRange(from, to)}`),
 };

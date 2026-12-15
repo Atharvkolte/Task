@@ -19,6 +19,7 @@ from backend.core.security import (
     verify_password,
 )
 from backend.models.auth import RefreshToken, User
+from backend.models.todo import TaskList
 
 DUMMY_PASSWORD_HASH = hash_password("dummy-password-for-timing")
 
@@ -36,13 +37,23 @@ async def get_user_by_email(db: AsyncSession, email: str) -> User | None:
     return result.scalar_one_or_none()
 
 
-async def create_user(db: AsyncSession, *, email: str, password: str) -> User:
-    user = User(email=normalize_email(email), password_hash=hash_password(password))
+async def create_user(db: AsyncSession, *, email: str, password: str, name: str = "") -> User:
+    user = User(
+        email=normalize_email(email),
+        name=name.strip(),
+        password_hash=hash_password(password),
+    )
     db.add(user)
     try:
         # Keep registration's user and refresh-token writes in one transaction.
         # issue_refresh_token commits after creating the token row.
         await db.flush()
+        db.add_all(
+            [
+                TaskList(user_id=user.id, name="My Tasks", position=0),
+                TaskList(user_id=user.id, name="computer", position=1),
+            ]
+        )
     except IntegrityError:
         await db.rollback()
         # Unique email constraint violation.
