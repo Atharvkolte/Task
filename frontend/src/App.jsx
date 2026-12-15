@@ -11,17 +11,23 @@ import { useAuth } from "./context/AuthContext.jsx";
 
 export default function App() {
   const { tab, isProtected, navigate } = useRouter();
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, loading } = useAuth();
   const [sidebarOpen, setSidebarOpen] = useState(true);
   useReminders();
 
   useEffect(() => {
+    if (loading) return;
+
     if (isProtected && !isAuthenticated) {
       navigate("/login", { replace: true });
     } else if (tab === "login" && isAuthenticated) {
       navigate("/todo", { replace: true });
     }
-  }, [isProtected, isAuthenticated, tab, navigate]);
+  }, [loading, isProtected, isAuthenticated, tab, navigate]);
+
+  if (loading) {
+    return <div>Checking authentication...</div>;
+  }
 
   if (tab === "home") {
     return <HomePage />;

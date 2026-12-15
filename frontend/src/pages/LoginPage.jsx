@@ -10,7 +10,7 @@ function getInitialMode() {
 }
 
 export default function LoginPage() {
-  const { login, signup, loginDemo } = useAuth();
+  const { login, signup } = useAuth();
   const { navigate } = useRouter();
 
   const [mode, setMode] = useState(getInitialMode); // "login" | "signup"
@@ -19,50 +19,56 @@ export default function LoginPage() {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
     setError("");
   }, [mode]);
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
+    if (submitting) return;
     setError("");
 
     const trimmedEmail = email.trim();
+    const trimmedName = name.trim();
+
     if (!trimmedEmail || !trimmedEmail.includes("@")) {
       setError("Please enter a valid email address.");
       return;
     }
-    if (password.length < 6) {
-      setError("Password must be at least 6 characters.");
+
+    if (password.length < 8) {
+      setError("Password must be at least 8 characters.");
       return;
     }
 
-    if (mode === "signup") {
-      if (!name.trim()) {
-        setError("Please enter your name.");
-        return;
-      }
-      const res = signup({ name, email: trimmedEmail, password });
+    if (mode === "signup" && !trimmedName) {
+      setError("Please enter your name.");
+      return;
+    }
+
+    setSubmitting(true);
+
+    try {
+      const res =
+        mode === "signup"
+          ? await signup({
+              name: trimmedName,
+              email: trimmedEmail,
+              password,
+            })
+          : await login(trimmedEmail, password);
+
       if (!res.ok) {
         setError(res.error);
         return;
       }
+
       navigate("/todo", { replace: true });
-      return;
+    } finally {
+      setSubmitting(false);
     }
-
-    const res = login(trimmedEmail, password);
-    if (!res.ok) {
-      setError(res.error);
-      return;
-    }
-    navigate("/todo", { replace: true });
-  };
-
-  const handleDemoLogin = () => {
-    loginDemo();
-    navigate("/todo", { replace: true });
   };
 
   return (
@@ -87,7 +93,7 @@ export default function LoginPage() {
         <p className="login-subtitle">
           {mode === "login"
             ? "Sign in to access your tasks, calendar, and habit streaks."
-            : "Stored locally in your browser for now—ready for backend sync later."}
+            : "Create an account to sync your tasks, calendar, and habit streaks."}
         </p>
 
         {/* Mode Switcher */}
@@ -154,7 +160,7 @@ export default function LoginPage() {
               <input
                 id="auth-password"
                 type={showPassword ? "text" : "password"}
-                placeholder="At least 6 characters"
+                placeholder="At least 8 characters"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 autoComplete={mode === "login" ? "current-password" : "new-password"}
@@ -170,26 +176,18 @@ export default function LoginPage() {
             </div>
           </div>
 
-          <button type="submit" className="primary-btn login-submit-btn">
-            {mode === "login" ? "Log in to Taskly" : "Create Account"}
+          <button
+            type="submit"
+            className="primary-btn login-submit-btn"
+            disabled={submitting}
+          >
+            {submitting
+              ? "Please wait..."
+              : mode === "login"
+                ? "Log in to Taskly"
+                : "Create Account"}
           </button>
         </form>
-
-        <div className="login-divider">
-          <span>or</span>
-        </div>
-
-        <button
-          type="button"
-          className="login-demo-btn"
-          onClick={handleDemoLogin}
-        >
-          Continue with Demo Account
-        </button>
-
-        <p className="login-hint">
-          Demo credentials: <code>demo@taskly.app</code> / <code>password123</code>
-        </p>
       </div>
     </div>
   );

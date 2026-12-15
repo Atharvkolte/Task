@@ -60,9 +60,16 @@ export default function TopBar({ tab, onToggleSidebar }) {
     return () => document.removeEventListener("mousedown", handleOutsideClick);
   }, [menuOpen]);
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
     setMenuOpen(false);
-    logout();
+
+    const result = await logout();
+
+    if (!result.ok) {
+      alert("Logout failed: " + result.error);
+      return;
+    }
+
     navigate("/", { replace: true });
   };
 
@@ -70,7 +77,11 @@ export default function TopBar({ tab, onToggleSidebar }) {
     <header className="topbar">
       <div className="topbar-left">
         {hasSidebar && (
-          <button className="icon-btn" onClick={onToggleSidebar} aria-label="Toggle sidebar">
+          <button
+            className="icon-btn"
+            onClick={onToggleSidebar}
+            aria-label="Toggle sidebar"
+          >
             <MenuIcon />
           </button>
         )}

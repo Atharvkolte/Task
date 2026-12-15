@@ -1,75 +1,95 @@
-import { createContext, useContext } from "react";
-import useLocalStorage from "../hooks/useLocalStorage.js";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useState,
+} from "react";
+
+import { authAPI } from "../api/api.js";
 
 const AuthContext = createContext(null);
 
-const DEMO_USER = {
-  id: "demo-user",
-  name: "Demo User",
-  email: "demo@taskly.app",
-};
-
 export function AuthProvider({ children }) {
-  // Temporary frontend user store (replace with backend API calls later)
-  const [users, setUsers] = useLocalStorage("taskly.users", [
-    { ...DEMO_USER, password: "password123" },
-  ]);
-  const [user, setUser] = useLocalStorage("taskly.currentUser", null);
+  const [user, setUser] = useState(null);
+  const [loading, setLoading] = useState(true);
 
-  const login = (email, password) => {
-    const cleanEmail = email.trim().toLowerCase();
-    const matched = users.find(
-      (u) => u.email.toLowerCase() === cleanEmail && u.password === password
-    );
+  // Restore session when application starts
+  useEffect(() => {
+    let active = true;
 
-    if (!matched) {
-      return { ok: false, error: "Invalid email or password." };
-    }
-
-    const sessionUser = { id: matched.id, name: matched.name, email: matched.email };
-    setUser(sessionUser);
-    return { ok: true, user: sessionUser };
-  };
-
-  const signup = ({ name, email, password }) => {
-    const cleanEmail = email.trim().toLowerCase();
-    const cleanName = name.trim() || cleanEmail.split("@")[0];
-
-    if (users.some((u) => u.email.toLowerCase() === cleanEmail)) {
-      return { ok: false, error: "An account with this email already exists." };
-    }
-
-    const newRecord = {
-      id: `user-${Date.now()}`,
-      name: cleanName,
-      email: cleanEmail,
-      password,
+    const checkAuth = async () => {
+      try {
+        const currentUser = await authAPI.getMe();
+        if (active) setUser(currentUser);
+      } catch {
+        try {
+          await authAPI.refresh();
+          const currentUser = await authAPI.getMe();
+          if (active) setUser(currentUser);
+        } catch {
+          if (active) setUser(null);
+        }
+      } finally {
+        if (active) setLoading(false);
+      }
     };
 
-    setUsers((prev) => [...prev, newRecord]);
+    checkAuth();
 
-    const sessionUser = { id: newRecord.id, name: newRecord.name, email: newRecord.email };
-    setUser(sessionUser);
-    return { ok: true, user: sessionUser };
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // Login
+  const login = async (email, password) => {
+    try {
+      const result = await authAPI.login({ email, password });
+      const currentUser = result?.user ?? (await authAPI.getMe());
+      setUser(currentUser);
+
+      return { ok: true, user: currentUser };
+    } catch (error) {
+      return { ok: false, error: error.message };
+    }
   };
 
-  const loginDemo = () => {
-    setUser(DEMO_USER);
-    return { ok: true, user: DEMO_USER };
+  // Signup
+  const signup = async ({ name, email, password }) => {
+    try {
+      const result = await authAPI.register({ name, email, password });
+      const currentUser = result?.user ?? (await authAPI.getMe());
+      setUser(currentUser);
+
+      return { ok: true, user: currentUser };
+    } catch (error) {
+      return { ok: false, error: error.message };
+    }
   };
 
-  const logout = () => {
-    setUser(null);
+  // Logout
+  const logout = async () => {
+    try {
+      await authAPI.logout();
+      setUser(null);
+
+      return { ok: true };
+    } catch (error) {
+      return {
+        ok: false,
+        error: error.message,
+      };
+    }
   };
 
   return (
     <AuthContext.Provider
       value={{
         user,
+        loading,
         isAuthenticated: Boolean(user),
         login,
         signup,
-        loginDemo,
         logout,
       }}
     >
