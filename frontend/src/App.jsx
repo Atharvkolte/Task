@@ -1,16 +1,40 @@
-// App = top bar (tabs + profile) + routed page (/todo, /calendar, /streak).
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import TopBar from "./components/layout/TopBar.jsx";
 import TodoPage from "./pages/TodoPage.jsx";
 import CalendarPage from "./pages/CalendarPage.jsx";
 import StreakPage from "./pages/StreakPage.jsx";
+import HomePage from "./pages/HomePage.jsx";
+import LoginPage from "./pages/LoginPage.jsx";
 import useReminders from "./hooks/useReminders.js";
 import { useRouter } from "./router/Router.jsx";
+import { useAuth } from "./context/AuthContext.jsx";
 
 export default function App() {
-  const { tab } = useRouter();
+  const { tab, isProtected, navigate } = useRouter();
+  const { isAuthenticated } = useAuth();
   const [sidebarOpen, setSidebarOpen] = useState(true);
   useReminders();
+
+  useEffect(() => {
+    if (isProtected && !isAuthenticated) {
+      navigate("/login", { replace: true });
+    } else if (tab === "login" && isAuthenticated) {
+      navigate("/todo", { replace: true });
+    }
+  }, [isProtected, isAuthenticated, tab, navigate]);
+
+  if (tab === "home") {
+    return <HomePage />;
+  }
+
+  if (tab === "login") {
+    if (isAuthenticated) return null;
+    return <LoginPage />;
+  }
+
+  if (!isAuthenticated) {
+    return null;
+  }
 
   return (
     <div className="app">
