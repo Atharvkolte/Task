@@ -56,8 +56,8 @@ export default function TopBar({ tab, onToggleSidebar }) {
         setMenuOpen(false);
       }
     };
-    document.addEventListener("mousedown", handleOutsideClick);
-    return () => document.removeEventListener("mousedown", handleOutsideClick);
+    document.addEventListener("pointerdown", handleOutsideClick);
+    return () => document.removeEventListener("pointerdown", handleOutsideClick);
   }, [menuOpen]);
 
   const handleLogout = async () => {

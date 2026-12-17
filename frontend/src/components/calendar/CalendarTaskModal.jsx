@@ -66,6 +66,30 @@ export default function CalendarTaskModal({ taskId, onClose }) {
     }
   };
 
+  const changeTaskDate = (date) => {
+    if (!date) {
+      updateTask(task.id, { dueDate: "", reminder: "", reminded: false });
+      return;
+    }
+    const reminder = task.reminder || "";
+    updateTask(task.id, {
+      dueDate: date,
+      ...(reminder.includes("T") ? { reminder: `${date}${reminder.slice(10)}` } : {}),
+      reminded: false,
+    });
+  };
+
+  const changeTaskReminder = (reminder) => {
+    const reminderDate = /^\d{4}-\d{2}-\d{2}T/.test(reminder)
+      ? reminder.slice(0, 10)
+      : "";
+    updateTask(task.id, {
+      reminder,
+      ...(reminderDate ? { dueDate: reminderDate } : {}),
+      reminded: false,
+    });
+  };
+
   const handleAddSubtask = (e) => {
     e.preventDefault();
     const trimmed = subDraft.trim();
@@ -181,25 +205,27 @@ export default function CalendarTaskModal({ taskId, onClose }) {
           </button>
 
           {timeInfo && (
-            <select
-              className="cal-modal-list-select"
-              value={Number(task.duration) || 60}
-              onChange={(e) =>
-                updateTask(task.id, { duration: Number(e.target.value) })
-              }
-              aria-label="Task duration"
-            >
-              {DURATION_PRESETS.map((m) => (
-                <option key={m} value={m}>
-                  {formatDurationLabel(m)}
-                </option>
-              ))}
-              {!DURATION_PRESETS.includes(Number(task.duration) || 60) && (
-                <option value={Number(task.duration)}>
-                  {formatDurationLabel(task.duration)}
-                </option>
-              )}
-            </select>
+            <label className="cal-modal-duration-field">
+              <span>Duration</span>
+              <select
+                value={Number(task.duration) || 60}
+                onChange={(e) =>
+                  updateTask(task.id, { duration: Number(e.target.value) })
+                }
+                aria-label="Task duration"
+              >
+                {DURATION_PRESETS.map((m) => (
+                  <option key={m} value={m}>
+                    {formatDurationLabel(m)}
+                  </option>
+                ))}
+                {!DURATION_PRESETS.includes(Number(task.duration) || 60) && (
+                  <option value={Number(task.duration)}>
+                    {formatDurationLabel(task.duration)}
+                  </option>
+                )}
+              </select>
+            </label>
           )}
 
           <select
@@ -221,10 +247,8 @@ export default function CalendarTaskModal({ taskId, onClose }) {
                 dueDate={task.dueDate || ""}
                 reminder={task.reminder || ""}
                 repeat={task.repeat || "none"}
-                onChangeDueDate={(val) => updateTask(task.id, { dueDate: val })}
-                onChangeReminder={(val) =>
-                  updateTask(task.id, { reminder: val, reminded: false })
-                }
+                onChangeDueDate={changeTaskDate}
+                onChangeReminder={changeTaskReminder}
                 onChangeRepeat={(val) => updateTask(task.id, { repeat: val })}
                 onClose={() => setCalendarOpen(false)}
               />

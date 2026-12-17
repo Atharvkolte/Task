@@ -52,5 +52,21 @@ h1 { font-size: 26px; margin: 0 0 20px; }
 }
 
 @media (max-width: 720px) {
-  .multi-lists-grid { grid-template-columns: 1fr; }
+  .main {
+    padding: 18px 14px 28px;
+  }
+
+  h1 {
+    font-size: 22px;
+    margin-bottom: 14px;
+  }
+
+  .multi-lists-grid {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+
+  .list-card {
+    padding: 16px 14px 10px;
+  }
 }

@@ -4,7 +4,7 @@ import { useTasks } from "../../context/TaskContext.jsx";
 import "./TaskDetails.css";
 
 export default function TaskDetails({ task, onClose }) {
-  const { updateTask, addSubtask, toggleSubtask, deleteTask } = useTasks();
+  const { lists, updateTask, addSubtask, toggleSubtask, deleteTask } = useTasks();
   const [descDraft, setDescDraft] = useState(task.description || "");
   const [sub, setSub] = useState("");
 
@@ -43,6 +43,21 @@ export default function TaskDetails({ task, onClose }) {
         placeholder="Add description"
         aria-label="Edit task description"
       />
+
+      <label className="details-list-field">
+        <span>Move to list</span>
+        <select
+          value={task.listId}
+          onChange={(e) => updateTask(task.id, { listId: e.target.value })}
+          aria-label="Move task to list"
+        >
+          {lists.map((list) => (
+            <option key={list.id} value={list.id}>
+              {list.name}
+            </option>
+          ))}
+        </select>
+      </label>
 
       {task.subtasks.map((s) => (
         <div key={s.id} className={`subtask ${s.done ? "completed" : ""}`}>

@@ -154,6 +154,20 @@
   }
 
   .quick-add input[type="text"] {
-    font-size: 15px;
+    font-size: 16px;
+  }
+
+  .quick-add-actions .icon-btn {
+    width: 44px;
+    height: 44px;
+  }
+
+  .qa-chip {
+    min-height: 40px;
+    padding: 8px 12px;
+  }
+
+  .quick-add-submit {
+    min-height: 44px;
   }
 }

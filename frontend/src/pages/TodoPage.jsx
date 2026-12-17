@@ -7,7 +7,11 @@ import CreateTaskPanel from "../components/tasks/CreateTaskPanel.jsx";
 import { useTasks } from "../context/TaskContext.jsx";
 import "./TodoPage.css";
 
-export default function TodoPage({ sidebarOpen }) {
+export default function TodoPage({
+  sidebarOpen,
+  isMobile = false,
+  onCloseSidebar,
+}) {
   const { tasks, lists, updateTask } = useTasks();
   const [view, setView] = useState("all"); // "all" | "starred" | "lists"
   const [selectedLists, setSelectedLists] = useState([]);
@@ -89,6 +93,8 @@ export default function TodoPage({ sidebarOpen }) {
     <div className="todo-page">
       <Sidebar
         isOpen={sidebarOpen}
+        isMobile={isMobile}
+        onClose={onCloseSidebar}
         view={view}
         selectedLists={selectedLists}
         onSelectView={handleSelectView}

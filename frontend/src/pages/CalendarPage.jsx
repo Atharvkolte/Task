@@ -45,11 +45,24 @@ const VIEW_MODES = [
 const snapMinutes = (mins) =>
   Math.max(0, Math.min(1440, Math.round(mins / SNAP_MINUTES) * SNAP_MINUTES));
 
-export default function CalendarPage({ sidebarOpen }) {
+export default function CalendarPage({
+  sidebarOpen,
+  isMobile = false,
+  onCloseSidebar,
+}) {
   const { tasks, lists, toggleTask, updateTask } = useTasks();
+  const canDrag =
+    !isMobile &&
+    typeof window !== "undefined" &&
+    typeof navigator !== "undefined" &&
+    navigator.maxTouchPoints === 0 &&
+    !window.matchMedia("(pointer: coarse)").matches;
 
   const [anchorDate, setAnchorDate] = useState(() => new Date());
-  const [viewMode, setViewMode] = useLocalStorage("calendar.viewMode", "week"); // "day" | "week" | "month" | "schedule"
+  const [viewMode, setViewMode] = useLocalStorage(
+    "calendar.viewMode",
+    isMobile ? "day" : "week"
+  ); // "day" | "week" | "month" | "schedule"
   const [hiddenListIds, setHiddenListIds] = useState([]);
   const [showCompleted, setShowCompleted] = useState(true);
   const [activeTaskId, setActiveTaskId] = useState(null);
@@ -67,6 +80,22 @@ export default function CalendarPage({ sidebarOpen }) {
   const resizingRef = useRef(false);
   const monthWheelAccumRef = useRef(0);
   const monthWheelLockRef = useRef(0);
+  const prevIsMobileRef = useRef(isMobile);
+
+  // Honor the phone default on the first visit, while still allowing users to
+  // choose Week manually after the calendar has mounted.
+  useEffect(() => {
+    if (isMobile && localStorage.getItem("calendar.viewMode") === '"week"') {
+      setViewMode("day");
+    }
+  }, []);
+
+  useEffect(() => {
+    if (isMobile && !prevIsMobileRef.current && viewMode === "week") {
+      setViewMode("day");
+    }
+    prevIsMobileRef.current = isMobile;
+  }, [isMobile, viewMode, setViewMode]);
 
   useEffect(() => {
     const timer = setInterval(() => {
@@ -208,6 +237,7 @@ export default function CalendarPage({ sidebarOpen }) {
 
   // Google Calendar drag-down on time column to create a timed block
   const startColumnDragCreate = (e, dateISO) => {
+    if (!canDrag) return;
     if (e.button !== 0) return;
     if (e.target.closest(".cal-timed-event")) return;
 
@@ -257,6 +287,7 @@ export default function CalendarPage({ sidebarOpen }) {
 
   // Drag bottom edge of timed event block to adjust duration
   const startEventResize = (e, task, startMinutes, initialDuration) => {
+    if (!canDrag) return;
     e.preventDefault();
     e.stopPropagation();
 
@@ -298,7 +329,7 @@ export default function CalendarPage({ sidebarOpen }) {
     return (
       <div
         key={task.id}
-        draggable
+        draggable={canDrag}
         onDragStart={(e) => handleDragStart(e, task)}
         onClick={(e) => {
           e.stopPropagation();
@@ -338,12 +369,14 @@ export default function CalendarPage({ sidebarOpen }) {
   };
 
   const renderTimeGrid = (days) => {
+    const gutterWidth = isMobile ? 46 : 64;
+
     return (
       <div className="cal-timegrid-wrap">
         {/* Sticky column headers + All-day strip */}
         <div
           className="cal-timegrid-header"
-          style={{ gridTemplateColumns: `64px repeat(${days.length}, minmax(0, 1fr))` }}
+          style={{ gridTemplateColumns: `${gutterWidth}px repeat(${days.length}, minmax(0, 1fr))` }}
         >
           <div className="cal-gutter-head">IST</div>
           {days.map((d) => {
@@ -402,7 +435,7 @@ export default function CalendarPage({ sidebarOpen }) {
         <div ref={timeScrollRef} className="cal-timegrid-scroll">
           <div
             className="cal-timegrid-body"
-            style={{ gridTemplateColumns: `64px repeat(${days.length}, minmax(0, 1fr))` }}
+            style={{ gridTemplateColumns: `${gutterWidth}px repeat(${days.length}, minmax(0, 1fr))` }}
           >
             <div className="cal-hour-gutter">
               {HOURS.map((h) => (
@@ -426,7 +459,7 @@ export default function CalendarPage({ sidebarOpen }) {
                 <div
                   key={dISO}
                   className={`cal-day-column ${isToday ? "today" : ""}`}
-                  onMouseDown={(e) => startColumnDragCreate(e, dISO)}
+                  onMouseDown={canDrag ? (e) => startColumnDragCreate(e, dISO) : undefined}
                 >
                   {HOURS.map((h) => {
                     const slotKey = `slot-${dISO}-${h}`;
@@ -465,7 +498,7 @@ export default function CalendarPage({ sidebarOpen }) {
                       return (
                         <div
                           key={task.id}
-                          draggable={!resizingEvent}
+                          draggable={canDrag && !resizingEvent}
                           onDragStart={(e) => {
                             if (resizingRef.current || e.target.closest(".cal-event-resize-handle")) {
                               e.preventDefault();
@@ -511,12 +544,14 @@ export default function CalendarPage({ sidebarOpen }) {
                               {timeRange} ({formatDurationLabel(activeDur)})
                             </div>
                           )}
-                          <div
-                            className="cal-event-resize-handle"
-                            title="Drag to resize duration"
-                            onMouseDown={(e) => startEventResize(e, task, start, activeDur)}
-                            onClick={(e) => e.stopPropagation()}
-                          />
+                          {canDrag && (
+                            <div
+                              className="cal-event-resize-handle"
+                              title="Drag to resize duration"
+                              onMouseDown={(e) => startEventResize(e, task, start, activeDur)}
+                              onClick={(e) => e.stopPropagation()}
+                            />
+                          )}
                         </div>
                       );
                     })}
@@ -585,7 +620,7 @@ export default function CalendarPage({ sidebarOpen }) {
             const isToday = cell.iso === todayStr;
             const isSelected = cell.iso === iso(anchorDate);
             const dayTasks = sortDayTasks(tasksByDate.get(cell.iso) || []);
-            const visibleSlice = dayTasks.slice(0, 3);
+            const visibleSlice = dayTasks.slice(0, isMobile ? 2 : 3);
             const extraCount = dayTasks.length - visibleSlice.length;
             const dropKey = `month-${cell.iso}`;
 
@@ -603,7 +638,11 @@ export default function CalendarPage({ sidebarOpen }) {
                   .join(" ")}
                 onClick={() => {
                   setAnchorDate(cell.date);
-                  openCreateModal(cell.iso, "", 60);
+                  if (isMobile) {
+                    setViewMode("day");
+                  } else {
+                    openCreateModal(cell.iso, "", 60);
+                  }
                 }}
                 onDragOver={(e) => {
                   e.preventDefault();
@@ -639,7 +678,7 @@ export default function CalendarPage({ sidebarOpen }) {
                 </div>
 
                 <div className="cal-month-events">
-                  {visibleSlice.map((t) => renderTaskChip(t, { compact: true, showTime: true }))}
+                  {visibleSlice.map((t) => renderTaskChip(t, { compact: true, showTime: !isMobile }))}
                   {extraCount > 0 && (
                     <button
                       type="button"
@@ -800,17 +839,29 @@ export default function CalendarPage({ sidebarOpen }) {
     <div className="calendar-page">
       <CalendarSidebar
         isOpen={sidebarOpen}
+        isMobile={isMobile}
+        canDrag={canDrag}
+        onClose={onCloseSidebar}
         anchorDate={anchorDate}
         viewMode={viewMode}
         weekDatesSet={weekDatesSet}
         visibleListIds={visibleListIds}
         showCompleted={showCompleted}
         taskDatesSet={taskDatesSet}
-        onSelectDate={(d) => setAnchorDate(d)}
+        onSelectDate={(d) => {
+          setAnchorDate(d);
+          if (isMobile && onCloseSidebar) onCloseSidebar();
+        }}
         onToggleList={handleToggleList}
         onToggleShowCompleted={() => setShowCompleted((prev) => !prev)}
-        onCreateTask={() => openCreateModal(iso(anchorDate), "", 60)}
-        onOpenTask={(id) => setActiveTaskId(id)}
+        onCreateTask={() => {
+          openCreateModal(iso(anchorDate), "", 60);
+          if (isMobile && onCloseSidebar) onCloseSidebar();
+        }}
+        onOpenTask={(id) => {
+          setActiveTaskId(id);
+          if (isMobile && onCloseSidebar) onCloseSidebar();
+        }}
       />
 
       <main className="cal-main">

@@ -82,6 +82,17 @@
 
 @media (max-width: 720px) {
   .done-bar {
-    padding: 6px 4px;
+    padding: 4px 0;
+  }
+
+  .done-toggle {
+    min-height: 40px;
+    padding: 8px 10px;
+    margin-left: 0;
+  }
+
+  .delete-completed-btn {
+    min-height: 40px;
+    padding: 8px 12px;
   }
 }

@@ -15,6 +15,11 @@ export default function TaskItem({ task }) {
   const [calendarOpen, setCalendarOpen] = useState(false);
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
   const [dragging, setDragging] = useState(false);
+  const canDrag =
+    typeof window !== "undefined" &&
+    typeof navigator !== "undefined" &&
+    navigator.maxTouchPoints === 0 &&
+    !window.matchMedia("(pointer: coarse)").matches;
 
   useEffect(() => {
     setTitleDraft(task.title || "");
@@ -67,7 +72,7 @@ export default function TaskItem({ task }) {
 
   return (
     <div
-      draggable={!open && !calendarOpen && !confirmDeleteOpen}
+      draggable={canDrag && !open && !calendarOpen && !confirmDeleteOpen}
       onDragStart={handleDragStart}
       onDragEnd={handleDragEnd}
       className={`task ${task.completed ? "completed" : ""} ${open ? "open" : ""} ${dragging ? "dragging" : ""}`}

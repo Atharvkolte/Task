@@ -8,6 +8,7 @@ import "./CalendarSidebar.css";
 
 export default function CalendarSidebar({
   isOpen,
+  canDrag = true,
   anchorDate,
   viewMode,
   weekDatesSet,
@@ -156,7 +157,7 @@ export default function CalendarSidebar({
               return (
                 <div
                   key={t.id}
-                  draggable
+                  draggable={canDrag}
                   onDragStart={(e) => {
                     e.dataTransfer.effectAllowed = "move";
                     e.dataTransfer.setData("text/plain", JSON.stringify({ taskId: t.id }));

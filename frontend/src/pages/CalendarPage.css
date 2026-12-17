@@ -808,3 +808,67 @@
     font-size: 12px;
   }
 }
+@media (max-width: 720px) {
+  .cal-toolbar {
+    padding: 8px 10px;
+    gap: 8px;
+  }
+
+  .cal-toolbar-left {
+    gap: 8px;
+  }
+
+  .cal-toolbar-title {
+    font-size: 15px;
+  }
+
+  .cal-toolbar-right {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .cal-view-switcher {
+    flex: 1;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+  }
+
+  .cal-view-btn {
+    min-height: 44px;
+    padding: 8px 4px;
+    font-size: 12px;
+    text-align: center;
+  }
+
+  .cal-today-btn,
+  .cal-nav-arrows .icon-btn {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .cal-nav-arrows .icon-btn {
+    width: 44px;
+  }
+
+  .cal-month-cell {
+    padding: 4px;
+    min-height: 52px;
+  }
+
+  .cal-month-date-num {
+    width: 40px;
+    height: 40px;
+    font-size: 12px;
+  }
+
+  .cal-month-add-btn {
+    width: 40px;
+    height: 40px;
+    opacity: 1;
+  }
+
+  .cal-task-chip.compact {
+    padding: 2px 4px;
+    font-size: 10.5px;
+  }
+}
