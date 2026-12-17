@@ -1,0 +1,23 @@
+.tick-ring { overflow: visible; display: block; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.tr-base { stroke: var(--muted); stroke-width: 1.6; }
+.tr-disc { fill: var(--accent); transform-origin: 12px 12px; transform: scale(0); }
+.tr-draw { stroke: var(--accent); stroke-width: 2; stroke-dasharray: 1; stroke-dashoffset: 1; transform: rotate(-90deg); transform-origin: 12px 12px; }
+.tr-check { stroke: #fff; stroke-width: 2.6; stroke-dasharray: 1; stroke-dashoffset: 1; opacity: 0; }
+.tr-comet { fill: #ffd2cf; opacity: 0; transform-origin: 12px 12px; }
+.tr-sparks line { stroke: var(--accent); stroke-width: 1.6; stroke-dasharray: 1; opacity: 0; }
+
+.tick-ring.on .tr-disc { transform: scale(1); }
+.tick-ring.on .tr-draw { stroke-dashoffset: 0; }
+.tick-ring.on .tr-check { stroke-dashoffset: 0; opacity: 1; }
+
+.tick-ring.play .tr-draw { animation: tr-stroke .45s cubic-bezier(.65,0,.35,1) both; }
+.tick-ring.play .tr-comet { animation: tr-orbit .45s cubic-bezier(.65,0,.35,1) both; }
+.tick-ring.play .tr-disc { animation: tr-pop .4s .38s cubic-bezier(.34,1.56,.64,1) both; }
+.tick-ring.play .tr-check { animation: tr-stroke .3s .55s ease-out both, tr-show .01s .55s both; }
+.tick-ring.play .tr-sparks line { animation: tr-spark .5s .6s ease-out both; }
+
+@keyframes tr-stroke { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes tr-show { from { opacity: 0; } to { opacity: 1; } }
+@keyframes tr-orbit { 0% { transform: rotate(0); opacity: 1; } 90% { opacity: 1; } 100% { transform: rotate(360deg); opacity: 0; } }
+@keyframes tr-pop { from { transform: scale(0); } to { transform: scale(1); } }
+@keyframes tr-spark { 0% { stroke-dashoffset: 1; opacity: 1; } 60% { stroke-dashoffset: 0; opacity: 1; } 100% { stroke-dashoffset: -1; opacity: 0; } }
