@@ -1,3 +1,6 @@
+import { useEffect, useRef, useState } from "react";
+import TickRing from "../components/common/TickRing.jsx";
+import { useScrollFx } from "../hooks/useScrollFx.js";
 import { useAuth } from "../context/AuthContext.jsx";
 import { RouteLink } from "../router/Router.jsx";
 import {
@@ -55,11 +58,59 @@ const WORKFLOW_STEPS = [
   },
 ];
 
+const DEMO_TASKS = [
+  { text: "Ship Taskly landing & auth flow", icon: null },
+  { text: "Review weekly sprint calendar blocks", icon: <span className="preview-star"><StarIcon /></span> },
+  { text: "Prepare backend API schema", icon: <span className="preview-bell"><BellIcon /></span> },
+];
+
+// Ticks the demo tasks one by one, then restarts. Users can also click them.
+function DemoTasks() {
+  const [done, setDone] = useState([false, false, false]);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDone((d) => {
+        const next = d.indexOf(false);
+        return next === -1 ? [false, false, false] : d.map((v, i) => v || i === next);
+      });
+    }, done.every(Boolean) ? 2600 : 1500);
+    return () => clearTimeout(timer);
+  }, [done]);
+
+  const left = done.filter((v) => !v).length;
+
+  return (
+    <div className="preview-card">
+      <div className="preview-card-head">
+        <span>Today&apos;s Priorities</span>
+        <span className="preview-badge accent">{left ? `${left} due` : "All done 🎉"}</span>
+      </div>
+      {DEMO_TASKS.map((t, i) => (
+        <button
+          type="button"
+          key={t.text}
+          aria-pressed={done[i]}
+          className={`preview-task-row ${done[i] ? "done" : ""}`}
+          onClick={() => setDone((d) => d.map((v, k) => (k === i ? !v : v)))}
+        >
+          <TickRing on={done[i]} animate size={18} />
+          <span className="preview-task-text">{t.text}</span>
+          {t.icon}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 export default function HomePage() {
+  const rootRef = useRef(null);
+  useScrollFx(rootRef);
   const { isAuthenticated, user } = useAuth();
 
   return (
-    <div className="home-page">
+    <div className="home-page" ref={rootRef}>
+      <div className="home-progress" />
       {/* Public Navbar */}
       <header className="home-nav">
         <div className="home-nav-inner">
@@ -133,7 +184,7 @@ export default function HomePage() {
           </div>
 
           {/* Interactive-style App Preview Bento */}
-          <div className="home-preview-shell" aria-hidden="true">
+          <div className="home-preview-shell">
             <div className="home-preview-bar">
               <div className="home-preview-dots">
                 <span />
@@ -149,32 +200,7 @@ export default function HomePage() {
             </div>
 
             <div className="home-preview-grid">
-              <div className="preview-card">
-                <div className="preview-card-head">
-                  <span>Today&apos;s Priorities</span>
-                  <span className="preview-badge accent">3 due</span>
-                </div>
-                <div className="preview-task-row done">
-                  <span className="preview-check checked">
-                    <CheckIcon size={10} />
-                  </span>
-                  <span>Ship Taskly landing &amp; auth flow</span>
-                </div>
-                <div className="preview-task-row">
-                  <span className="preview-check" />
-                  <span>Review weekly sprint calendar blocks</span>
-                  <span className="preview-star">
-                    <StarIcon />
-                  </span>
-                </div>
-                <div className="preview-task-row">
-                  <span className="preview-check" />
-                  <span>Prepare backend API schema</span>
-                  <span className="preview-bell">
-                    <BellIcon />
-                  </span>
-                </div>
-              </div>
+              <DemoTasks />
 
               <div className="preview-card">
                 <div className="preview-card-head">
@@ -212,7 +238,7 @@ export default function HomePage() {
 
         {/* Why Taskly Section */}
         <section id="why-taskly" className="home-section">
-          <div className="home-section-head">
+          <div className="home-section-head" data-reveal>
             <span className="home-kicker">Why Taskly</span>
             <h2>Built for execution, not endless configuration</h2>
             <p>
@@ -222,8 +248,8 @@ export default function HomePage() {
           </div>
 
           <div className="home-pillars-grid">
-            {PILLARS.map((item) => (
-              <article key={item.title} className="home-pillar-card">
+            {PILLARS.map((item, i) => (
+              <article key={item.title} className="home-pillar-card" data-reveal style={{ "--i": i }}>
                 <div className="pillar-top">
                   <span className="pillar-icon">{item.icon}</span>
                   <span className="pillar-badge">{item.badge}</span>
@@ -245,24 +271,29 @@ export default function HomePage() {
 
         {/* Workflow Section */}
         <section id="workflow" className="home-section">
-          <div className="home-section-head">
+          <div className="home-section-head" data-reveal>
             <span className="home-kicker">How It Works</span>
             <h2>A simple daily loop that keeps you on track</h2>
           </div>
 
-          <div className="home-steps-grid">
+          <div className="home-timeline" data-timeline>
             {WORKFLOW_STEPS.map((s) => (
-              <div key={s.step} className="home-step-card">
-                <span className="step-num">{s.step}</span>
-                <h3>{s.title}</h3>
-                <p>{s.detail}</p>
+              <div key={s.step} className="home-step" data-step>
+                <span className="step-tick">
+                  <TickRing on animate size={32} />
+                </span>
+                <div className="home-step-card">
+                  <span className="step-num">{s.step}</span>
+                  <h3>{s.title}</h3>
+                  <p>{s.detail}</p>
+                </div>
               </div>
             ))}
           </div>
         </section>
 
         {/* Bottom CTA Banner */}
-        <section className="home-bottom-cta">
+        <section className="home-bottom-cta" data-reveal>
           <h2>Ready to organize your tasks, time, and habits?</h2>
           <p>Create a local account in seconds—ready for seamless cloud sync.</p>
           <RouteLink
