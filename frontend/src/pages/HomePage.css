@@ -567,3 +567,48 @@
     text-align: center;
   }
 }
+
+/* ===== Animations ===== */
+.home-progress { position: fixed; top: 0; left: 0; right: 0; height: 3px; z-index: 30; background: var(--accent); transform-origin: left; transform: scaleX(var(--page, 0)); }
+
+.home-hero > * { animation: home-rise .7s cubic-bezier(.22,1,.36,1) both; }
+.home-hero > :nth-child(2) { animation-delay: .08s; }
+.home-hero > :nth-child(3) { animation-delay: .16s; }
+.home-hero > :nth-child(4) { animation-delay: .24s; }
+.home-hero > :nth-child(5) { animation: home-fade .8s .32s both; }
+@keyframes home-rise { from { opacity: 0; transform: translateY(24px); } }
+@keyframes home-fade { from { opacity: 0; } }
+
+/* Preview flattens as you scroll */
+.home-preview-shell { transform: perspective(1200px) rotateX(calc((1 - var(--tilt, 0)) * 9deg)); transform-origin: center top; }
+
+button.preview-task-row { width: 100%; border: 0; text-align: left; color: var(--text); }
+button.preview-task-row .tick-ring { flex: none; }
+.preview-task-row .preview-task-text { text-decoration: line-through; text-decoration-color: transparent; transition: text-decoration-color .3s .5s, color .3s .5s; }
+.preview-task-row.done .preview-task-text { text-decoration: line-through; text-decoration-color: currentColor; color: var(--muted); }
+
+/* Scroll reveal */
+[data-reveal] { opacity: 0; transform: translateY(36px) scale(.97); transition: opacity .6s ease, transform .7s cubic-bezier(.22,1,.36,1), border-color .2s; transition-delay: calc(var(--i, 0) * 120ms); }
+[data-reveal].in { opacity: 1; transform: none; }
+.home-pillar-card.in:hover { transform: translateY(-6px); border-color: var(--accent); transition-delay: 0s; }
+
+/* Self-ticking workflow timeline */
+.home-timeline { position: relative; max-width: 640px; margin: 0 auto; display: flex; flex-direction: column; gap: 28px; }
+.home-timeline::before, .home-timeline::after { content: ""; position: absolute; left: 15px; top: 24px; bottom: 24px; width: 2px; background: var(--line); }
+.home-timeline::after { background: var(--accent); transform-origin: top; transform: scaleY(var(--fill, 0)); }
+.home-step { position: relative; z-index: 1; display: flex; gap: 20px; align-items: flex-start; }
+.step-tick { flex: none; margin-top: 20px; border-radius: 50%; background: var(--bg); }
+.home-step .home-step-card { flex: 1; transition: border-color .3s, transform .4s cubic-bezier(.34,1.56,.64,1); }
+.home-step.done .home-step-card { border-color: var(--accent); transform: translateX(8px); }
+/* TickRing stays unticked until its step is reached */
+.home-step:not(.done) .tr-disc { transform: scale(0); animation: none; }
+.home-step:not(.done) .tr-draw { stroke-dashoffset: 1; animation: none; }
+.home-step:not(.done) .tr-check { opacity: 0; animation: none; }
+.home-step:not(.done) .tr-comet, .home-step:not(.done) .tr-sparks line { opacity: 0; animation: none; }
+
+@media (max-width: 860px) { .home-step.done .home-step-card { transform: none; } }
+
+@media (prefers-reduced-motion: reduce) {
+  [data-reveal] { opacity: 1; transform: none; }
+  .home-preview-shell { transform: none; }
+}
