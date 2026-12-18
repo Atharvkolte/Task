@@ -19,28 +19,20 @@ Backend API using:
    uv pip install -r requirements.txt
    ```
 
-2. Create the Postgres database (local Postgres, no Docker):
+2. Configure the database connection in `backend/.env`:
 
-   ```powershell
-   psql -U postgres -h localhost -p 5432 -c "CREATE DATABASE taskly;"
-   ```
-
-   If `psql` is not on PATH, create the `taskly` DB using pgAdmin or your installed Postgres tools.
-
-3. Configure environment:
-
-   - Copy `.env.example` to `.env` (already done if you kept the generated one).
+   - For Neon, copy the pooled connection string from Neon Console and set it as `DATABASE_URL`. The backend accepts Neon's `postgresql://` string and adapts its TLS options for asyncpg.
+   - For local PostgreSQL, use `postgresql+asyncpg://USER:PASSWORD@localhost:5432/taskly` and create the `taskly` database first.
    - Set a strong `JWT_SECRET_KEY`.
-   - Confirm `DATABASE_URL` points to your local Postgres `taskly` DB.
 
-4. Run migrations:
+3. Run migrations against the database selected by `DATABASE_URL`:
 
    ```powershell
    cd backend
    alembic upgrade head
    ```
 
-5. Start the API:
+4. Start the API:
 
    ```powershell
    cd backend
